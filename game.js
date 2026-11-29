@@ -28,8 +28,83 @@ window.addEventListener('DOMContentLoaded', () => {
     const closeModalBtn = document.getElementById('close-modal-btn');
     const logEl = document.getElementById('log');
     const restartBtn = document.getElementById('restart-btn');
+    const stageEl = document.getElementById('stage');
+    const previewEl = document.getElementById('preview');
 
     magicSystem = new MagicSystem();
+
+    // ===== 演出ヘルパー（#stage 内にオーバーレイを出す） =====
+    function spawnFloat(anchorEl, text, cls) {
+        if (!anchorEl || !stageEl) return;
+        const d = document.createElement('div');
+        d.className = `float-text ${cls}`;
+        d.textContent = text;
+        d.style.left = `${anchorEl.offsetLeft + anchorEl.offsetWidth / 2}px`;
+        d.style.top = `${anchorEl.offsetTop + anchorEl.offsetHeight / 2}px`;
+        stageEl.appendChild(d);
+        setTimeout(() => d.remove(), 950);
+    }
+
+    function flashTile(r, c) {
+        const el = boardEl.children[r * puzzle.cols + c];
+        if (!el || !stageEl) return;
+        const d = document.createElement('div');
+        d.className = 'hit-flash';
+        d.style.left = `${el.offsetLeft}px`;
+        d.style.top = `${el.offsetTop}px`;
+        d.style.width = `${el.offsetWidth}px`;
+        d.style.height = `${el.offsetHeight}px`;
+        stageEl.appendChild(d);
+        setTimeout(() => d.remove(), 400);
+        return el;
+    }
+
+    const hpItemEl = () => hpEl.closest('.status-item');
+    const goldItemEl = () => goldEl.closest('.status-item');
+    const defItemEl = () => defEl.closest('.status-item');
+
+    // ===== なぞり中の効果プレビュー =====
+    function describeEffect(type, count) {
+        if (!type || count === 0) return '';
+        if (count < 3) return `${type} ×${count}（あと${3 - count}つで発動）`;
+        switch (type) {
+            case '⚔️': return `⚔️ ×${count} → 敵に ${count + Math.floor((player.swordLv - 1) * 1.5)} ダメージ (MP+${count})`;
+            case '🛡️': return `🛡️ ×${count} → DEF +${count + Math.floor((player.shieldLv - 1) * 1.5)} (MP+${count})`;
+            case '🪙': return `🪙 ×${count} → +${count * player.lv * 10}G (MP+${count})`;
+            case '🧪': return `🧪 ×${count} → HP +${count * player.lv * 3} (MP+${count})`;
+            default: return `${type} ×${count} → 消えるだけ（報酬なし）`;
+        }
+    }
+
+    function onPathChange(path, type, count) {
+        previewEl.textContent = describeEffect(type, count);
+    }
+
+    // ===== オートセーブ =====
+    const SAVE_KEY = 'dungeon_slider_save_v1';
+
+    function saveGame() {
+        if (isGameOver || !puzzle) return;
+        try {
+            localStorage.setItem(SAVE_KEY, JSON.stringify({
+                v: 1,
+                player: player,
+                mp: magicSystem.mp,
+                maxMp: magicSystem.maxMp,
+                board: puzzle.board
+            }));
+        } catch (e) { /* 保存失敗は無視 */ }
+    }
+
+    function loadSave() {
+        try {
+            const s = JSON.parse(localStorage.getItem(SAVE_KEY));
+            if (!s || s.v !== 1 || !s.player || typeof s.player.hp !== 'number') return null;
+            if (!Array.isArray(s.board) || s.board.length !== 6) return null;
+            if (s.board.some(row => !Array.isArray(row) || row.length !== 6)) return null;
+            return s;
+        } catch (e) { return null; }
+    }
 
     function log(msg) {
         logEl.innerHTML += `<br>${msg}`;
@@ -76,15 +151,20 @@ window.addEventListener('DOMContentLoaded', () => {
         } else if (type === '🛡️') {
             const shieldPower = count + Math.floor((player.shieldLv - 1) * 1.5);
             player.def += shieldPower;
+            spawnFloat(defItemEl(), `DEF+${shieldPower}`, 'ft-def');
             log(`🛡️ 防御力アップ (+${shieldPower}) (MP +${count})`);
         } else if (type === '🪙') {
             player.gold += value * 10;
+            spawnFloat(goldItemEl(), `+${value * 10}G`, 'ft-gold');
             log(`🪙 ゴールド獲得 (+${value * 10}) (MP +${count})`);
         } else if (type === '🧪') {
             const healAmount = value * 3;
+            const before = player.hp;
             player.hp = Math.min(player.maxHp, player.hp + healAmount);
+            const gained = player.hp - before;
+            if (gained > 0) spawnFloat(hpItemEl(), `+${gained}`, 'ft-heal');
             log(`🧪 回復 (+${healAmount}) (MP +${count})`);
-        } 
+        }
         // ※ モンスタータイル（💀, ☠️, 👹, 🐉）を誤ってなぞって消した場合のペナルティ処理は削除しました
 
         updateStatus();
@@ -92,7 +172,7 @@ window.addEventListener('DOMContentLoaded', () => {
         checkGameOver();
     }
 
-    puzzle = new MatchPuzzle(boardEl, 6, 6, generateTile, handleMatch);
+    puzzle = new MatchPuzzle(boardEl, 6, 6, generateTile, handleMatch, null, onPathChange, () => saveGame());
 
     function initGame() {
         player = {
@@ -114,42 +194,31 @@ window.addEventListener('DOMContentLoaded', () => {
         puzzle.setDisabled(false);
         puzzle.init();
         updateStatus();
+        saveGame();
     }
 
     function removeEnemyLayer() {
-        for (let r = 0; r < puzzle.rows; r++) {
-            for (let c = 0; c < puzzle.cols; c++) {
-                if (puzzle.board[r][c] === '🐉') {
-                    puzzle.board[r][c] = '👹';
-                    log(`🐉 最上位ドラゴンの装甲を大きく剥ぎ取った！（残り耐久3）`);
-                    return true;
-                }
-            }
-        }
-        for (let r = 0; r < puzzle.rows; r++) {
-            for (let c = 0; c < puzzle.cols; c++) {
-                if (puzzle.board[r][c] === '👹') {
-                    puzzle.board[r][c] = '☠️';
-                    log(`👹 最凶ボスの装甲を破壊した！（残り耐久2）`);
-                    return true;
-                }
-            }
-        }
-        for (let r = 0; r < puzzle.rows; r++) {
-            for (let c = 0; c < puzzle.cols; c++) {
-                if (puzzle.board[r][c] === '☠️') {
-                    puzzle.board[r][c] = '💀';
-                    log(`☠️ 強敵の装甲を剥ぎ取った！（残り耐久1）`);
-                    return true;
-                }
-            }
-        }
-        for (let r = 0; r < puzzle.rows; r++) {
-            for (let c = 0; c < puzzle.cols; c++) {
-                if (puzzle.board[r][c] === '💀') {
-                    puzzle.board[r][c] = null;
-                    onEnemyDefeated();
-                    return true;
+        // 上位ティアから順に探し、最初に見つけた敵を1段弱体化させる
+        const tiers = [
+            { from: '🐉', to: '👹', msg: `🐉 最上位ドラゴンの装甲を大きく剥ぎ取った！（残り耐久3）` },
+            { from: '👹', to: '☠️', msg: `👹 最凶ボスの装甲を破壊した！（残り耐久2）` },
+            { from: '☠️', to: '💀', msg: `☠️ 強敵の装甲を剥ぎ取った！（残り耐久1）` },
+            { from: '💀', to: null, msg: null }
+        ];
+        for (const tier of tiers) {
+            for (let r = 0; r < puzzle.rows; r++) {
+                for (let c = 0; c < puzzle.cols; c++) {
+                    if (puzzle.board[r][c] === tier.from) {
+                        puzzle.board[r][c] = tier.to;
+                        const el = flashTile(r, c);
+                        if (tier.to === null) {
+                            spawnFloat(el, '撃破！', 'ft-kill');
+                            onEnemyDefeated();
+                        } else {
+                            log(tier.msg);
+                        }
+                        return true;
+                    }
                 }
             }
         }
@@ -165,6 +234,7 @@ window.addEventListener('DOMContentLoaded', () => {
             player.hp = player.maxHp;
             magicSystem.onLevelUp();
             player.nextLevelKills += player.lv * 25;
+            spawnFloat(boardEl, 'LEVEL UP!', 'ft-levelup');
             log(`✨ <b>LEVEL UP! Lv.${player.lv} になった！ 全回復！ 最大MP増加！</b>`);
         }
     }
@@ -196,6 +266,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
             if (damage > 0) {
                 player.hp -= damage;
+                spawnFloat(hpItemEl(), `-${damage}`, 'ft-damage');
                 log(`⚠️ 盤面のモンスターから猛攻！ (深層補正+${depthThreat}) 防御${absorbed}吸収 / HPに ${damage} ダメージ！`);
             } else {
                 log(`🛡️ 盤面のモンスターの攻撃を防御力(${absorbed})で防いだ！`);
@@ -231,6 +302,7 @@ window.addEventListener('DOMContentLoaded', () => {
     function checkGameOver() {
         if (player.hp <= 0) {
             isGameOver = true;
+            try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* 無視 */ }
             const finalScore = calculateScore();
             
             if (finalScore > highScore) {
@@ -299,6 +371,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
                             puzzle.render();
                             checkGameOver();
+                            saveGame();
                         } else {
                             magicSystem.mp += spell.cost;
                             log(`⚠️ 条件を満たしていないため不発に終わった（MPは消費されません）`);
@@ -320,6 +393,7 @@ window.addEventListener('DOMContentLoaded', () => {
             player.swordCost = Math.floor(player.swordCost * 1.4);
             log(`⚔️ 剣が Lv.${player.swordLv} に強化された！`);
             updateStatus();
+            saveGame();
         }
     });
 
@@ -330,6 +404,7 @@ window.addEventListener('DOMContentLoaded', () => {
             player.shieldCost = Math.floor(player.shieldCost * 1.4);
             log(`🛡️ 盾が Lv.${player.shieldLv} に強化された！`);
             updateStatus();
+            saveGame();
         }
     });
 
@@ -344,6 +419,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
             updateStatus();
             checkGameOver();
+            saveGame();
         }
     });
 
@@ -353,6 +429,21 @@ window.addEventListener('DOMContentLoaded', () => {
             initGame();
         }
     });
-    
-    initGame();
+
+    // 起動：セーブがあれば復元、なければ新規開始
+    const existingSave = loadSave();
+    if (existingSave) {
+        player = existingSave.player;
+        magicSystem.mp = existingSave.mp;
+        magicSystem.maxMp = existingSave.maxMp;
+        isGameOver = false;
+        puzzle.board = existingSave.board;
+        puzzle.selectedPath = [];
+        puzzle.enabled = true;
+        puzzle.render();
+        updateStatus();
+        log('セーブデータから再開した！');
+    } else {
+        initGame();
+    }
 });

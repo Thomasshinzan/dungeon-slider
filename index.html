@@ -147,6 +147,63 @@
         @keyframes tile-spawn {
             from { transform: scale(0.3); opacity: 0; }
         }
+        /* パネル＋盤面のラッパー（演出オーバーレイの基準） */
+        #stage {
+            position: relative;
+            width: 100%;
+            max-width: 360px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        #stage #panel, #stage #board { max-width: 100%; }
+        /* なぞり中の効果プレビュー */
+        #preview {
+            width: 100%;
+            min-height: 1.5em;
+            text-align: center;
+            font-size: 0.9rem;
+            font-weight: bold;
+            color: #f1c40f;
+            margin-bottom: 6px;
+            box-sizing: border-box;
+        }
+        /* 数値フロート演出 */
+        .float-text {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            font-weight: bold;
+            font-size: 1rem;
+            pointer-events: none;
+            z-index: 50;
+            white-space: nowrap;
+            text-shadow: 0 1px 3px rgba(0,0,0,0.85);
+            animation: float-up 0.9s ease-out forwards;
+        }
+        @keyframes float-up {
+            0% { opacity: 0; margin-top: 4px; }
+            15% { opacity: 1; }
+            100% { opacity: 0; margin-top: -42px; }
+        }
+        .ft-damage { color: #ff6b6b; }
+        .ft-heal { color: #2ecc71; }
+        .ft-gold { color: #f1c40f; }
+        .ft-def { color: #7fb3ff; }
+        .ft-kill { color: #ffa502; font-size: 1.1rem; }
+        .ft-levelup { color: #f1c40f; font-size: 1.5rem; }
+        /* 敵ヒット時のフラッシュ */
+        .hit-flash {
+            position: absolute;
+            border-radius: 6px;
+            pointer-events: none;
+            z-index: 40;
+            animation: hit-flash 0.35s ease-out forwards;
+        }
+        @keyframes hit-flash {
+            0% { background: rgba(255,70,70,0); box-shadow: inset 0 0 0 2px rgba(255,70,70,0); }
+            30% { background: rgba(255,70,70,0.45); box-shadow: inset 0 0 0 2px rgba(255,70,70,0.95); }
+            100% { background: rgba(255,70,70,0); box-shadow: inset 0 0 0 2px rgba(255,70,70,0); }
+        }
         #log {
             margin-top: 8px;
             width: 100%;
@@ -206,7 +263,8 @@
 <body>
 
     <h1>Dungeon Slider</h1>
-    
+
+    <div id="stage">
     <div id="panel">
         <div class="status-grid">
             <div class="status-item">
@@ -258,13 +316,16 @@
         </div>
     </div>
 
+    <div id="preview"></div>
+
     <div id="board"></div>
+    </div><!-- /#stage -->
 
     <div id="log">ゲーム開始！戦略を練ってダンジョンを攻略しよう！</div>
 
     <!-- 読み込み順序 -->
-    <script src="MatchPuzzle.js?v=1"></script>
-    <script src="MagicSystem.js?v=1"></script>
-    <script src="game.js?v=1"></script>
+    <script src="MatchPuzzle.js?v=2"></script>
+    <script src="MagicSystem.js?v=2"></script>
+    <script src="game.js?v=2"></script>
 </body>
 </html>

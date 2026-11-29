@@ -2,13 +2,15 @@
  * スリーマッチ（一筆書き）パズルのシステムを管理する独立クラス
  */
 class MatchPuzzle {
-    constructor(containerEl, cols = 6, rows = 6, tileGenerator, onMatchCallback, onShuffleCallback) {
+    constructor(containerEl, cols = 6, rows = 6, tileGenerator, onMatchCallback, onShuffleCallback, onPathChangeCallback, onTurnEndCallback) {
         this.containerEl = containerEl;
         this.cols = cols;
         this.rows = rows;
         this.tileGenerator = tileGenerator;
         this.onMatchCallback = onMatchCallback;
         this.onShuffleCallback = onShuffleCallback;
+        this.onPathChangeCallback = onPathChangeCallback;
+        this.onTurnEndCallback = onTurnEndCallback;
 
         this.board = [];
         this.isDragging = false;
@@ -123,6 +125,7 @@ class MatchPuzzle {
             this.isDragging = true;
             this.selectedPath = [{ r: parseInt(tile.dataset.row), c: parseInt(tile.dataset.col) }];
             this.render();
+            this._notifyPathChange();
         });
 
         this.containerEl.addEventListener('pointermove', e => {
@@ -143,12 +146,14 @@ class MatchPuzzle {
                 if (index !== -1) {
                     this.selectedPath = this.selectedPath.slice(0, index + 1);
                     this.render();
+                    this._notifyPathChange();
                     return;
                 }
 
                 if (isAdjacent && typeMatches) {
                     this.selectedPath.push({ r, c });
                     this.render();
+                    this._notifyPathChange();
                 }
             }
         });
@@ -160,7 +165,18 @@ class MatchPuzzle {
         });
     }
 
+    _notifyPathChange() {
+        if (!this.onPathChangeCallback) return;
+        if (this.selectedPath.length === 0) {
+            this.onPathChangeCallback([], null, 0);
+            return;
+        }
+        const first = this.selectedPath[0];
+        this.onPathChangeCallback(this.selectedPath, this.board[first.r][first.c], this.selectedPath.length);
+    }
+
     async _processTurn() {
+        if (this.onPathChangeCallback) this.onPathChangeCallback([], null, 0);
         if (this.selectedPath.length >= 3) {
             const path = [...this.selectedPath];
             const type = this.board[path[0].r][path[0].c];
@@ -187,10 +203,12 @@ class MatchPuzzle {
             this.render(anim);
             await this._sleep(this.fallMs);
             this.animating = false;
+            if (this.onTurnEndCallback) this.onTurnEndCallback();
             return;
         }
         this.selectedPath = [];
         this.render();
+        if (this.onTurnEndCallback) this.onTurnEndCallback();
     }
 
     // 落下と補充を行い、アニメーション用の移動データ {moves, spawns} を返す

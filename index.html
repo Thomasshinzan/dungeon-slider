@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dungeon Slider</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            background: #1a1a1a;
+            color: #eee;
+            margin: 0;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        h1 { font-size: 1.1rem; margin: 5px 0; }
+        #panel {
+            width: 100%;
+            max-width: 360px;
+            background: #2a2a2a;
+            padding: 8px;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            box-sizing: border-box;
+            font-size: 0.85rem;
+        }
+        .status-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 6px;
+            margin-bottom: 8px;
+        }
+        .status-item {
+            display: flex;
+            justify-content: space-between;
+            background: #222;
+            padding: 4px 8px;
+            border-radius: 4px;
+        }
+        .shop-section {
+            border-top: 1px solid #444;
+            padding-top: 6px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+        }
+        .shop-btn {
+            background: #27ae60;
+            color: white;
+            border: none;
+            padding: 6px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .shop-btn:hover:not(:disabled) {
+            background: #2ecc71;
+        }
+        .shop-btn:disabled {
+            background: #555;
+            color: #888;
+            cursor: not-allowed;
+        }
+        /* アクションボタン（シャッフル＆魔法）を2列にする */
+        .action-row {
+            grid-column: span 2;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+        }
+        /* リスタートボタンと拡張エリアの行 (2列) */
+        .bottom-action-row {
+            grid-column: span 2;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            margin-top: 2px;
+        }
+        #restart-btn {
+            background: #c0392b;
+            color: white;
+            border: none;
+            padding: 6px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        #restart-btn:hover {
+            background: #e74c3c;
+        }
+        /* 今後の拡張エリア用プレースホルダー */
+        .expansion-slot {
+            background: #222;
+            border: 1px dashed #444;
+            border-radius: 4px;
+        }
+        #board {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 6px;
+            width: 100%;
+            max-width: 360px;
+            aspect-ratio: 1;
+            background: #333;
+            padding: 8px;
+            border-radius: 8px;
+            box-sizing: border-box;
+            touch-action: none;
+        }
+        .tile {
+            background: #444;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.4rem;
+            cursor: pointer;
+            transition: background 0.1s;
+        }
+        .tile.selected {
+            background: #6688cc;
+            transform: scale(0.95);
+        }
+        #log {
+            margin-top: 8px;
+            width: 100%;
+            max-width: 360px;
+            height: 60px;
+            background: #111;
+            border: 1px solid #444;
+            border-radius: 6px;
+            padding: 6px;
+            font-size: 0.75rem;
+            overflow-y: auto;
+            box-sizing: border-box;
+        }
+        /* 魔法一覧ポップアップモーダル */
+        #magic-modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7);
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+        .modal-content {
+            background: #2a2a2a;
+            padding: 15px;
+            border-radius: 8px;
+            width: 280px;
+            border: 1px solid #555;
+        }
+        .magic-item {
+            background: #333;
+            padding: 8px;
+            margin-bottom: 6px;
+            border-radius: 4px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.8rem;
+        }
+        .magic-item:hover {
+            background: #444;
+        }
+        .close-modal {
+            background: #555;
+            color: white;
+            border: none;
+            width: 100%;
+            padding: 6px;
+            margin-top: 6px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Dungeon Slider</h1>
+    
+    <div id="panel">
+        <div class="status-grid">
+            <div class="status-item">
+                <span>HP:</span> 
+                <span><span id="hp">30</span>/<span id="max-hp">30</span>(<span id="lv-text">Lv.1</span>)</span>
+            </div>
+            <div class="status-item">
+                <span>MP:</span> 
+                <span><span id="mp">0</span>/<span id="max-mp">20</span></span>
+            </div>
+
+            <div class="status-item"><span>⚔️Lv:</span> <span id="sword-lv">1</span></div>
+            <div class="status-item"><span>🛡️Lv:</span> <span id="shield-lv">1</span></div>
+
+            <div class="status-item"><span>DEF:</span> <span id="def">0</span></div>
+            <div class="status-item"><span>GOLD:</span> <span id="gold">0</span></div>
+
+            <div class="status-item" style="background: #332211; color: #f1c40f; font-weight: bold;">
+                <span>SCORE:</span> <span id="score">0</span>
+            </div>
+            <div class="status-item" style="background: #223322; color: #2ecc71; font-weight: bold;">
+                <span>HI-SC:</span> <span id="high-score">0</span>
+            </div>
+        </div>
+        <div class="shop-section">
+            <button id="buy-sword" class="shop-btn">⚔️ 剣LvUP (<span id="sword-cost">50</span>G)</button>
+            <button id="buy-shield" class="shop-btn">🛡️ 盾LvUP (<span id="shield-cost">50</span>G)</button>
+            
+            <!-- シャッフル＆魔法ボタン行 -->
+            <div class="action-row">
+                <button id="shuffle-btn" class="shop-btn" style="background:#e67e22;">🔀 シャッフル</button>
+                <button id="magic-btn" class="shop-btn" style="background:#8e44ad;">✨ 魔法</button>
+            </div>
+            
+            <!-- リスタートボタン（左） ＆ 拡張エリア（右） -->
+            <div class="bottom-action-row">
+                <button id="restart-btn">RESTART</button>
+                <div class="expansion-slot"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 魔法選択モーダル -->
+    <div id="magic-modal">
+        <div class="modal-content">
+            <div style="font-weight: bold; margin-bottom: 8px; text-align: center;">✨ 魔法一覧</div>
+            <div id="magic-list"></div>
+            <button class="close-modal" id="close-modal-btn">閉じる</button>
+        </div>
+    </div>
+
+    <div id="board"></div>
+
+    <div id="log">ゲーム開始！戦略を練ってダンジョンを攻略しよう！</div>
+
+    <!-- 読み込み順序 -->
+    <script src="MatchPuzzle.js"></script>
+    <script src="MagicSystem.js"></script>
+    <script src="game.js"></script>
+</body>
+</html>

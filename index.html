@@ -129,6 +129,24 @@
             background: #6688cc;
             transform: scale(0.95);
         }
+        /* 消去アニメーション：縮みながら消える */
+        .tile.clearing {
+            animation: tile-clear 0.16s ease-in forwards;
+        }
+        @keyframes tile-clear {
+            to { transform: scale(0.2) rotate(10deg); opacity: 0; }
+        }
+        /* 落下アニメーション */
+        .tile.fall-anim {
+            transition: transform 0.28s cubic-bezier(0.25, 0.8, 0.4, 1), opacity 0.28s ease-out;
+        }
+        /* 出現ポップ（シャッフル・開始時） */
+        .tile.tile-spawn {
+            animation: tile-spawn 0.25s ease-out backwards;
+        }
+        @keyframes tile-spawn {
+            from { transform: scale(0.3); opacity: 0; }
+        }
         #log {
             margin-top: 8px;
             width: 100%;
@@ -245,8 +263,8 @@
     <div id="log">ゲーム開始！戦略を練ってダンジョンを攻略しよう！</div>
 
     <!-- 読み込み順序 -->
-    <script src="MatchPuzzle.js"></script>
-    <script src="MagicSystem.js"></script>
-    <script src="game.js"></script>
+    <script src="MatchPuzzle.js?v=1"></script>
+    <script src="MagicSystem.js?v=1"></script>
+    <script src="game.js?v=1"></script>
 </body>
 </html>

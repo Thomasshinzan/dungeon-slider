@@ -29,6 +29,11 @@ window.addEventListener('DOMContentLoaded', () => {
     const restartBtn = document.getElementById('restart-btn');
     const stageEl = document.getElementById('stage');
     const previewEl = document.getElementById('preview');
+    const dialogModal = document.getElementById('dialog-modal');
+    const dialogTitle = document.getElementById('dialog-title');
+    const dialogText = document.getElementById('dialog-text');
+    const dialogOkBtn = document.getElementById('dialog-ok');
+    const dialogCancelBtn = document.getElementById('dialog-cancel');
 
     magicSystem = new MagicSystem();
 
@@ -228,6 +233,7 @@ window.addEventListener('DOMContentLoaded', () => {
     puzzle = new MatchPuzzle(boardEl, BOARD_SIZE, BOARD_SIZE, generateTile, handleMatch, null, onPathChange, () => { showTicker(); saveGame(); });
 
     function initGame() {
+        hideDialog();
         player = {
             hp: 30,
             maxHp: 30,
@@ -375,21 +381,51 @@ window.addEventListener('DOMContentLoaded', () => {
         magicBtn.disabled = isGameOver;
     }
 
+    // ===== 共通ダイアログ（ブラウザ標準の confirm は使わない） =====
+    let dialogOkHandler = null;
+    function showDialog({ title, text, okText, cancelText, onOk }) {
+        dialogTitle.textContent = title;
+        dialogText.innerHTML = text;
+        dialogOkBtn.textContent = okText;
+        dialogCancelBtn.style.display = cancelText ? '' : 'none';
+        if (cancelText) dialogCancelBtn.textContent = cancelText;
+        dialogOkHandler = onOk || null;
+        dialogModal.style.display = 'flex';
+    }
+    function hideDialog() {
+        dialogModal.style.display = 'none';
+        dialogOkHandler = null;
+    }
+    dialogOkBtn.addEventListener('click', () => {
+        const handler = dialogOkHandler;
+        hideDialog();
+        if (handler) handler();
+    });
+    dialogCancelBtn.addEventListener('click', hideDialog);
+
     function checkGameOver() {
-        if (player.hp <= 0) {
+        if (player.hp <= 0 && !isGameOver) {
             isGameOver = true;
             try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* 無視 */ }
             const finalScore = calculateScore();
-            
+            let newRecord = false;
+
             if (finalScore > highScore) {
                 highScore = finalScore;
                 localStorage.setItem('dungeon_raid_highscore', highScore);
+                newRecord = true;
                 log(`🏆 <b>新記録達成！ハイスコア更新: ${highScore}点！</b>`);
             }
 
             log(`<b>GAME OVER... 力尽きてしまった。<br>最終スコア: ${finalScore}点 (討伐数: ${player.totalKills}体)</b>`);
             puzzle.setDisabled(true);
             updateStatus();
+            showDialog({
+                title: '💀 GAME OVER',
+                text: `力尽きてしまった…<br>最終スコア: <b>${finalScore}点</b>（討伐数: ${player.totalKills}体）` + (newRecord ? '<br>🏆 ハイスコア更新！' : `<br>ハイスコア: ${highScore}点`),
+                okText: 'もう一度プレイ',
+                onOk: () => initGame()
+            });
         }
     }
 
@@ -506,10 +542,13 @@ window.addEventListener('DOMContentLoaded', () => {
     });
 
     restartBtn.addEventListener('click', () => {
-        // 確認ダイアログを表示
-        if (confirm('ゲームをやり直しますか？（現在の進行状況はリセットされます）')) {
-            initGame();
-        }
+        showDialog({
+            title: 'リスタート',
+            text: '最初からやり直しますか？<br>（現在の進行状況はリセットされます）',
+            okText: 'やり直す',
+            cancelText: 'キャンセル',
+            onOk: () => initGame()
+        });
     });
 
     // 起動：セーブがあれば復元、なければ新規開始

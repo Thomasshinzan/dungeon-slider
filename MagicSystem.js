@@ -75,6 +75,56 @@ class MagicSystem {
 
                     return addDef; // 増加したDEFの量をログ表示用に返す
                 }
+            },
+            {
+                id: 'thunder_fall',
+                name: '⚡',
+                nameText: 'サンダーフォール',
+                requiredLv: 3,
+                cost: 20,
+                desc: '盤面のモンスター全員に雷撃（威力はLvで上昇）。装甲の厚い敵には効きにくい',
+                effect: (puzzle, player, hooks) => {
+                    const h = hooks || {};
+                    const onKill = h.onKill || (() => {});
+                    const onHit = h.onHit || (() => {});
+                    const spawnTile = h.spawnTile || (() => '🛡️');
+                    // 装甲コスト（game.js の removeEnemyLayer と同じ計算）
+                    const armorElite = 2 + Math.floor((player.swordLv - 1) / 2) + Math.floor(player.totalKills / 60);
+                    const armorMid = 1 + Math.floor((player.swordLv - 1) / 4) + Math.floor(player.totalKills / 120);
+                    const tiers = {
+                        '🐉': { to: '👹', cost: armorElite },
+                        '👹': { to: '☠️', cost: armorElite },
+                        '☠️': { to: '💀', cost: armorMid },
+                        '💀': { to: null, cost: 1 }
+                    };
+                    const power = 4 + (player.lv - 1); // 各モンスターへの威力
+                    let damaged = 0;
+                    for (let r = 0; r < puzzle.rows; r++) {
+                        for (let c = 0; c < puzzle.cols; c++) {
+                            let type = puzzle.board[r][c];
+                            if (!tiers[type]) continue;
+                            let budget = power;
+                            let peeled = false;
+                            let killed = false;
+                            while (tiers[type] && budget >= tiers[type].cost) {
+                                budget -= tiers[type].cost;
+                                type = tiers[type].to;
+                                peeled = true;
+                                if (type === null) { killed = true; break; }
+                            }
+                            if (!peeled) continue;
+                            damaged++;
+                            if (killed) {
+                                puzzle.board[r][c] = spawnTile(); // 倒した跡には新しいタイルが落ちてくる
+                                onKill(r, c);
+                            } else {
+                                puzzle.board[r][c] = type;
+                                onHit(r, c);
+                            }
+                        }
+                    }
+                    return damaged;
+                }
             }
         ];
     }

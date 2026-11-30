@@ -147,7 +147,28 @@ window.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    const MONSTER_TYPES = ['💀', '☠️', '👹', '🐉'];
+    const MONSTER_CAP = 15; // 盤面のモンスター上限（モンスターで埋まって剣が出なくなる死に筋を防ぐ）
+
+    function countMonstersOnBoard() {
+        if (!puzzle || !puzzle.board) return 0;
+        let n = 0;
+        for (const row of puzzle.board) {
+            for (const t of row) if (MONSTER_TYPES.includes(t)) n++;
+        }
+        return n;
+    }
+
     function generateTile() {
+        let type = rollTile();
+        if (MONSTER_TYPES.includes(type) && countMonstersOnBoard() >= MONSTER_CAP) {
+            // 上限到達時はモンスター以外が出るまで引き直す
+            do { type = rollTile(); } while (MONSTER_TYPES.includes(type));
+        }
+        return type;
+    }
+
+    function rollTile() {
         const rand = Math.random();
 
         if (player.totalKills >= 50 && rand < 0.03) {
@@ -413,7 +434,11 @@ window.addEventListener('DOMContentLoaded', () => {
             if (canUse) {
                 item.addEventListener('click', () => {
                     if (magicSystem.consumeMp(spell.cost)) {
-                        const resultCount = spell.effect(puzzle, player);
+                        const resultCount = spell.effect(puzzle, player, {
+                            onKill: (r, c) => { const el = flashTile(r, c); spawnFloat(el, '撃破！', 'ft-kill'); onEnemyDefeated(); },
+                            onHit: (r, c) => { const el = flashTile(r, c); spawnFloat(el, '⚡', 'ft-damage'); },
+                            spawnTile: () => generateTile()
+                        });
 
                         if (resultCount > 0) {
                             if (spell.id === 'potion_to_sword') {
@@ -422,6 +447,8 @@ window.addEventListener('DOMContentLoaded', () => {
                                 log(`✨ ドクロ浄化発動！ ${resultCount}体のドクロをコインに変化させた！`);
                             } else if (spell.id === 'golden_armor') {
                                 log(`✨ Golden Armor発動！ 所持金の10分の1(${resultCount})をDEFに変換した！`);
+                            } else if (spell.id === 'thunder_fall') {
+                                log(`✨ サンダーフォール発動！ ${resultCount}体のモンスターに雷撃！`);
                             }
 
                             puzzle.render();

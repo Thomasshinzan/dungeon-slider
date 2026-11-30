@@ -149,21 +149,21 @@ window.addEventListener('DOMContentLoaded', () => {
 
     function generateTile() {
         const rand = Math.random();
-        
-        if (player.totalKills >= 70 && rand < 0.05) {
+
+        if (player.totalKills >= 55 && rand < 0.07) {
             return '🐉'; // 第4段階の最上位モンスター（耐久4）
         }
-        if (player.totalKills >= 40 && rand < 0.08) {
+        if (player.totalKills >= 30 && rand < 0.10) {
             return '👹'; // 第3段階の最凶ボス（耐久3）
         }
-        if (player.totalKills >= 15 && rand < 0.14) {
+        if (player.totalKills >= 10 && rand < 0.16) {
             return '☠️'; // 第2段階の強敵（耐久2）
         }
-        
-        if (rand < 0.35) return '⚔️';
-        if (rand < 0.52) return '🛡️';
-        if (rand < 0.69) return '🪙';
-        if (rand < 0.83) return '🧪';
+
+        if (rand < 0.32) return '⚔️';
+        if (rand < 0.49) return '🛡️';
+        if (rand < 0.66) return '🪙';
+        if (rand < 0.79) return '🧪';
         return '💀';
     }
 
@@ -218,8 +218,8 @@ window.addEventListener('DOMContentLoaded', () => {
             lv: 1,
             swordLv: 1,
             shieldLv: 1,
-            swordCost: 50,
-            shieldCost: 50,
+            swordCost: 100,
+            shieldCost: 100,
             totalKills: 0,
             nextLevelKills: 20
         };
@@ -289,10 +289,10 @@ window.addEventListener('DOMContentLoaded', () => {
             }
         }
 
-        let rawDamage = skulls + (strongSkulls * 2) + (bossSkulls * 4) + (dragonSkulls * player.lv);
+        let rawDamage = skulls + (strongSkulls * 3) + (bossSkulls * 7) + (dragonSkulls * player.lv * 2);
 
         if (rawDamage > 0) {
-            const depthThreat = Math.floor(player.totalKills / 25);
+            const depthThreat = Math.floor(player.totalKills / 15);
             rawDamage += depthThreat;
 
             let absorbed = Math.min(player.def, rawDamage);
@@ -425,7 +425,7 @@ window.addEventListener('DOMContentLoaded', () => {
         if (player.gold >= player.swordCost && !isGameOver) {
             player.gold -= player.swordCost;
             player.swordLv++;
-            player.swordCost = Math.floor(player.swordCost * 1.4);
+            player.swordCost = Math.floor(player.swordCost * 1.6);
             log(`⚔️ 剣が Lv.${player.swordLv} に強化された！`);
             updateStatus();
             saveGame();
@@ -436,7 +436,7 @@ window.addEventListener('DOMContentLoaded', () => {
         if (player.gold >= player.shieldCost && !isGameOver) {
             player.gold -= player.shieldCost;
             player.shieldLv++;
-            player.shieldCost = Math.floor(player.shieldCost * 1.4);
+            player.shieldCost = Math.floor(player.shieldCost * 1.6);
             log(`🛡️ 盾が Lv.${player.shieldLv} に強化された！`);
             updateStatus();
             saveGame();

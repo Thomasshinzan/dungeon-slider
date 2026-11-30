@@ -150,20 +150,20 @@ window.addEventListener('DOMContentLoaded', () => {
     function generateTile() {
         const rand = Math.random();
 
-        if (player.totalKills >= 55 && rand < 0.07) {
+        if (player.totalKills >= 60 && rand < 0.02) {
             return '🐉'; // 第4段階の最上位モンスター（耐久4）
         }
-        if (player.totalKills >= 30 && rand < 0.10) {
+        if (player.totalKills >= 35 && rand < 0.05) {
             return '👹'; // 第3段階の最凶ボス（耐久3）
         }
-        if (player.totalKills >= 10 && rand < 0.16) {
+        if (player.totalKills >= 15 && rand < 0.12) {
             return '☠️'; // 第2段階の強敵（耐久2）
         }
 
-        if (rand < 0.32) return '⚔️';
-        if (rand < 0.49) return '🛡️';
-        if (rand < 0.66) return '🪙';
-        if (rand < 0.79) return '🧪';
+        if (rand < 0.36) return '⚔️';
+        if (rand < 0.54) return '🛡️';
+        if (rand < 0.72) return '🪙';
+        if (rand < 0.88) return '🧪';
         return '💀';
     }
 

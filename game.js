@@ -87,7 +87,7 @@ window.addEventListener('DOMContentLoaded', () => {
         const { amount, mult } = calcEffect(type, count);
         const bonus = mult > 1 ? ` (×${mult.toFixed(1)}ボーナス)` : '';
         switch (type) {
-            case '⚔️': return `⚔️ ×${count} → 敵に ${amount} ダメージ${bonus} (MP+${count})`;
+            case '⚔️': return `⚔️ ×${count} → 敵に 威力 ${amount}${bonus} (MP+${count})`;
             case '🛡️': return `🛡️ ×${count} → DEF +${amount}${bonus} (MP+${count})`;
             case '🪙': return `🪙 ×${count} → +${amount}G${bonus} (MP+${count})`;
             case '🧪': return `🧪 ×${count} → HP +${amount}${bonus} (MP+${count})`;
@@ -177,11 +177,8 @@ window.addEventListener('DOMContentLoaded', () => {
 
         if (type === '⚔️') {
             const killPower = calcEffect(type, count).amount;
-            let killed = 0;
-            for (let i = 0; i < killPower; i++) {
-                if (removeEnemyLayer()) killed++;
-            }
-            log(`⚔️ 攻撃！ 敵を ${killed} ダメージ分 排除！ (MP +${count})`);
+            const killed = removeEnemyLayer(killPower);
+            log(`⚔️ 攻撃！ 威力${killPower} で敵を ${killed} 体撃破！ (MP +${count})`);
         } else if (type === '🛡️') {
             const shieldPower = calcEffect(type, count).amount;
             player.def += shieldPower;
@@ -232,32 +229,52 @@ window.addEventListener('DOMContentLoaded', () => {
         saveGame();
     }
 
-    function removeEnemyLayer() {
-        // 上位ティアから順に探し、最初に見つけた敵を1段弱体化させる
-        const tiers = [
-            { from: '🐉', to: '👹', msg: `🐉 最上位ドラゴンの装甲を大きく剥ぎ取った！（残り耐久3）` },
-            { from: '👹', to: '☠️', msg: `👹 最凶ボスの装甲を破壊した！（残り耐久2）` },
-            { from: '☠️', to: '💀', msg: `☠️ 強敵の装甲を剥ぎ取った！（残り耐久1）` },
-            { from: '💀', to: null, msg: null }
-        ];
-        for (const tier of tiers) {
-            for (let r = 0; r < puzzle.rows; r++) {
-                for (let c = 0; c < puzzle.cols; c++) {
-                    if (puzzle.board[r][c] === tier.from) {
-                        puzzle.board[r][c] = tier.to;
-                        const el = flashTile(r, c);
-                        if (tier.to === null) {
-                            spawnFloat(el, '撃破！', 'ft-kill');
-                            onEnemyDefeated();
-                        } else {
-                            log(tier.msg);
-                        }
-                        return true;
-                    }
-                }
+    function findTile(type) {
+        for (let r = 0; r < puzzle.rows; r++) {
+            for (let c = 0; c < puzzle.cols; c++) {
+                if (puzzle.board[r][c] === type) return { r, c };
             }
         }
-        return false;
+        return null;
+    }
+
+    // 威力powerで上位ティアから順に攻撃する。👹と🐉は装甲が厚く、1段剥がすのに威力2が必要。
+    // 威力が装甲コストに届かない場合は弾かれて攻撃終了。戻り値は撃破数。
+    function removeEnemyLayer(power) {
+        const tiers = [
+            { from: '🐉', to: '👹', cost: 2, msg: `🐉 ドラゴンの装甲を剥ぎ取った！` },
+            { from: '👹', to: '☠️', cost: 2, msg: `👹 ボスの装甲を破壊した！` },
+            { from: '☠️', to: '💀', cost: 1, msg: `☠️ 強敵の装甲を剥ぎ取った！（残り耐久1）` },
+            { from: '💀', to: null, cost: 1, msg: null }
+        ];
+        let kills = 0;
+        let remaining = power;
+        while (remaining > 0) {
+            let acted = false;
+            for (const tier of tiers) {
+                const pos = findTile(tier.from);
+                if (!pos) continue;
+                acted = true;
+                const el = flashTile(pos.r, pos.c);
+                if (remaining >= tier.cost) {
+                    remaining -= tier.cost;
+                    puzzle.board[pos.r][pos.c] = tier.to;
+                    if (tier.to === null) {
+                        spawnFloat(el, '撃破！', 'ft-kill');
+                        onEnemyDefeated();
+                        kills++;
+                    } else {
+                        log(tier.msg);
+                    }
+                } else {
+                    spawnFloat(el, '装甲！', 'ft-def');
+                    remaining = 0;
+                }
+                break;
+            }
+            if (!acted) break;
+        }
+        return kills;
     }
 
     function onEnemyDefeated() {

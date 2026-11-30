@@ -72,8 +72,8 @@ window.addEventListener('DOMContentLoaded', () => {
     function calcEffect(type, count) {
         const mult = chainMultiplier(count);
         switch (type) {
-            case '⚔️': return { amount: Math.floor((count + Math.floor((player.swordLv - 1) * 1.5)) * mult + 1e-9), mult };
-            case '🛡️': return { amount: Math.floor((count + Math.floor((player.shieldLv - 1) * 1.5)) * mult + 1e-9), mult };
+            case '⚔️': return { amount: Math.floor(count * mult + 1e-9) + Math.floor((player.swordLv - 1) * 1.5), mult };
+            case '🛡️': return { amount: Math.floor(count * mult + 1e-9) + Math.floor((player.shieldLv - 1) * 1.5), mult };
             case '🪙': return { amount: Math.floor(count * player.lv * 10 * mult + 1e-9), mult };
             case '🧪': return { amount: Math.floor(count * player.lv * 3 * mult + 1e-9), mult };
             default: return { amount: 0, mult };
@@ -238,13 +238,16 @@ window.addEventListener('DOMContentLoaded', () => {
         return null;
     }
 
-    // 威力powerで上位ティアから順に攻撃する。👹と🐉は装甲が厚く、1段剥がすのに威力2が必要。
+    // 威力powerで上位ティアから順に攻撃する。👹と🐉は装甲が厚く、1段剥がすのにコストが必要。
+    // 装甲は剣Lvと討伐数（深さ）で厚くなるので、剣を鍛えても上位モンスターは硬いまま。
     // 威力が装甲コストに届かない場合は弾かれて攻撃終了。戻り値は撃破数。
     function removeEnemyLayer(power) {
+        const armorElite = 2 + Math.floor((player.swordLv - 1) / 2) + Math.floor(player.totalKills / 60);
+        const armorMid = 1 + Math.floor((player.swordLv - 1) / 4) + Math.floor(player.totalKills / 120);
         const tiers = [
-            { from: '🐉', to: '👹', cost: 2, msg: `🐉 ドラゴンの装甲を剥ぎ取った！` },
-            { from: '👹', to: '☠️', cost: 2, msg: `👹 ボスの装甲を破壊した！` },
-            { from: '☠️', to: '💀', cost: 1, msg: `☠️ 強敵の装甲を剥ぎ取った！（残り耐久1）` },
+            { from: '🐉', to: '👹', cost: armorElite, msg: `🐉 ドラゴンの装甲を剥ぎ取った！` },
+            { from: '👹', to: '☠️', cost: armorElite, msg: `👹 ボスの装甲を破壊した！` },
+            { from: '☠️', to: '💀', cost: armorMid, msg: `☠️ 強敵の装甲を剥ぎ取った！` },
             { from: '💀', to: null, cost: 1, msg: null }
         ];
         let kills = 0;

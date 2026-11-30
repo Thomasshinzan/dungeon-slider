@@ -80,8 +80,8 @@ class MagicSystem {
                 id: 'thunder_fall',
                 name: '⚡',
                 nameText: 'サンダーフォール',
-                requiredLv: 3,
-                cost: 20,
+                requiredLv: 2,
+                cost: 15,
                 desc: '盤面のモンスター全員に雷撃（威力はLvで上昇）。装甲の厚い敵には効きにくい',
                 effect: (puzzle, player, hooks) => {
                     const h = hooks || {};

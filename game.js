@@ -62,15 +62,35 @@ window.addEventListener('DOMContentLoaded', () => {
     const goldItemEl = () => goldEl.closest('.status-item');
     const defItemEl = () => defEl.closest('.status-item');
 
+    // ===== チェーンボーナス＆効果計算（プレビューと実処理で共用） =====
+    // 3個 ×1.0 / 4個 ×1.2 / 5個 ×1.5 / 6個 ×1.9 / 7個 ×2.4 / 8個 ×3.0（長く繋ぐほど加速）
+    function chainMultiplier(count) {
+        if (count < 4) return 1;
+        return 1 + 0.1 * ((count - 2) * (count - 1) / 2 - 1);
+    }
+
+    function calcEffect(type, count) {
+        const mult = chainMultiplier(count);
+        switch (type) {
+            case '⚔️': return { amount: Math.floor((count + Math.floor((player.swordLv - 1) * 1.5)) * mult + 1e-9), mult };
+            case '🛡️': return { amount: Math.floor((count + Math.floor((player.shieldLv - 1) * 1.5)) * mult + 1e-9), mult };
+            case '🪙': return { amount: Math.floor(count * player.lv * 10 * mult + 1e-9), mult };
+            case '🧪': return { amount: Math.floor(count * player.lv * 3 * mult + 1e-9), mult };
+            default: return { amount: 0, mult };
+        }
+    }
+
     // ===== なぞり中の効果プレビュー =====
     function describeEffect(type, count) {
         if (!type || count === 0) return '';
         if (count < 3) return `${type} ×${count}（あと${3 - count}つで発動）`;
+        const { amount, mult } = calcEffect(type, count);
+        const bonus = mult > 1 ? ` (×${mult.toFixed(1)}ボーナス)` : '';
         switch (type) {
-            case '⚔️': return `⚔️ ×${count} → 敵に ${count + Math.floor((player.swordLv - 1) * 1.5)} ダメージ (MP+${count})`;
-            case '🛡️': return `🛡️ ×${count} → DEF +${count + Math.floor((player.shieldLv - 1) * 1.5)} (MP+${count})`;
-            case '🪙': return `🪙 ×${count} → +${count * player.lv * 10}G (MP+${count})`;
-            case '🧪': return `🧪 ×${count} → HP +${count * player.lv * 3} (MP+${count})`;
+            case '⚔️': return `⚔️ ×${count} → 敵に ${amount} ダメージ${bonus} (MP+${count})`;
+            case '🛡️': return `🛡️ ×${count} → DEF +${amount}${bonus} (MP+${count})`;
+            case '🪙': return `🪙 ×${count} → +${amount}G${bonus} (MP+${count})`;
+            case '🧪': return `🧪 ×${count} → HP +${amount}${bonus} (MP+${count})`;
             default: return `${type} ×${count} → 消えるだけ（報酬なし）`;
         }
     }
@@ -86,12 +106,13 @@ window.addEventListener('DOMContentLoaded', () => {
 
     // ===== オートセーブ =====
     const SAVE_KEY = 'dungeon_slider_save_v1';
+    const BOARD_SIZE = 7;
 
     function saveGame() {
         if (isGameOver || !puzzle) return;
         try {
             localStorage.setItem(SAVE_KEY, JSON.stringify({
-                v: 1,
+                v: 2,
                 player: player,
                 mp: magicSystem.mp,
                 maxMp: magicSystem.maxMp,
@@ -103,9 +124,9 @@ window.addEventListener('DOMContentLoaded', () => {
     function loadSave() {
         try {
             const s = JSON.parse(localStorage.getItem(SAVE_KEY));
-            if (!s || s.v !== 1 || !s.player || typeof s.player.hp !== 'number') return null;
-            if (!Array.isArray(s.board) || s.board.length !== 6) return null;
-            if (s.board.some(row => !Array.isArray(row) || row.length !== 6)) return null;
+            if (!s || s.v !== 2 || !s.player || typeof s.player.hp !== 'number') return null;
+            if (!Array.isArray(s.board) || s.board.length !== BOARD_SIZE) return null;
+            if (s.board.some(row => !Array.isArray(row) || row.length !== BOARD_SIZE)) return null;
             return s;
         } catch (e) { return null; }
     }
@@ -151,29 +172,28 @@ window.addEventListener('DOMContentLoaded', () => {
     }
 
     function handleMatch(type, count) {
-        const value = count * player.lv;
-
         // タイルを消した数だけMPが溜まる
         magicSystem.gainMp(count);
 
         if (type === '⚔️') {
-            const killPower = count + Math.floor((player.swordLv - 1) * 1.5);
+            const killPower = calcEffect(type, count).amount;
             let killed = 0;
             for (let i = 0; i < killPower; i++) {
                 if (removeEnemyLayer()) killed++;
             }
             log(`⚔️ 攻撃！ 敵を ${killed} ダメージ分 排除！ (MP +${count})`);
         } else if (type === '🛡️') {
-            const shieldPower = count + Math.floor((player.shieldLv - 1) * 1.5);
+            const shieldPower = calcEffect(type, count).amount;
             player.def += shieldPower;
             spawnFloat(defItemEl(), `DEF+${shieldPower}`, 'ft-def');
             log(`🛡️ 防御力アップ (+${shieldPower}) (MP +${count})`);
         } else if (type === '🪙') {
-            player.gold += value * 10;
-            spawnFloat(goldItemEl(), `+${value * 10}G`, 'ft-gold');
-            log(`🪙 ゴールド獲得 (+${value * 10}) (MP +${count})`);
+            const goldGain = calcEffect(type, count).amount;
+            player.gold += goldGain;
+            spawnFloat(goldItemEl(), `+${goldGain}G`, 'ft-gold');
+            log(`🪙 ゴールド獲得 (+${goldGain}) (MP +${count})`);
         } else if (type === '🧪') {
-            const healAmount = value * 3;
+            const healAmount = calcEffect(type, count).amount;
             const before = player.hp;
             player.hp = Math.min(player.maxHp, player.hp + healAmount);
             const gained = player.hp - before;
@@ -187,7 +207,7 @@ window.addEventListener('DOMContentLoaded', () => {
         checkGameOver();
     }
 
-    puzzle = new MatchPuzzle(boardEl, 6, 6, generateTile, handleMatch, null, onPathChange, () => { showTicker(); saveGame(); });
+    puzzle = new MatchPuzzle(boardEl, BOARD_SIZE, BOARD_SIZE, generateTile, handleMatch, null, onPathChange, () => { showTicker(); saveGame(); });
 
     function initGame() {
         player = {

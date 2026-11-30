@@ -26,7 +26,6 @@ window.addEventListener('DOMContentLoaded', () => {
     const magicModal = document.getElementById('magic-modal');
     const magicListEl = document.getElementById('magic-list');
     const closeModalBtn = document.getElementById('close-modal-btn');
-    const logEl = document.getElementById('log');
     const restartBtn = document.getElementById('restart-btn');
     const stageEl = document.getElementById('stage');
     const previewEl = document.getElementById('preview');
@@ -77,7 +76,12 @@ window.addEventListener('DOMContentLoaded', () => {
     }
 
     function onPathChange(path, type, count) {
-        previewEl.textContent = describeEffect(type, count);
+        if (count > 0) {
+            previewEl.classList.remove('ticker');
+            previewEl.textContent = describeEffect(type, count);
+        } else {
+            showTicker();
+        }
     }
 
     // ===== オートセーブ =====
@@ -106,9 +110,20 @@ window.addEventListener('DOMContentLoaded', () => {
         } catch (e) { return null; }
     }
 
+    // ログ欄は廃止し、最新メッセージをプレビュー行に1行だけ表示する
+    let lastLogText = '';
+    function stripHtml(s) {
+        return s.replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]*>/g, '');
+    }
+    function showTicker() {
+        previewEl.textContent = lastLogText;
+        previewEl.classList.add('ticker');
+    }
     function log(msg) {
-        logEl.innerHTML += `<br>${msg}`;
-        logEl.scrollTop = logEl.scrollHeight;
+        lastLogText = stripHtml(msg);
+        if (!puzzle || puzzle.selectedPath.length === 0) {
+            showTicker();
+        }
     }
 
     function generateTile() {
@@ -172,7 +187,7 @@ window.addEventListener('DOMContentLoaded', () => {
         checkGameOver();
     }
 
-    puzzle = new MatchPuzzle(boardEl, 6, 6, generateTile, handleMatch, null, onPathChange, () => saveGame());
+    puzzle = new MatchPuzzle(boardEl, 6, 6, generateTile, handleMatch, null, onPathChange, () => { showTicker(); saveGame(); });
 
     function initGame() {
         player = {
@@ -190,7 +205,7 @@ window.addEventListener('DOMContentLoaded', () => {
         };
         magicSystem.reset();
         isGameOver = false;
-        logEl.innerHTML = 'ゲーム開始！戦略を練ってダンジョンを攻略しよう！';
+        log('ゲーム開始！戦略を練ってダンジョンを攻略しよう！');
         puzzle.setDisabled(false);
         puzzle.init();
         updateStatus();

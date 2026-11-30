@@ -20,7 +20,7 @@
         h1 { font-size: 1.1rem; margin: 5px 0; }
         #panel {
             width: 100%;
-            max-width: 360px;
+            max-width: 430px;
             background: #2a2a2a;
             padding: 8px;
             border-radius: 8px;
@@ -105,12 +105,12 @@
         #board {
             display: grid;
             grid-template-columns: repeat(6, 1fr);
-            gap: 6px;
+            gap: 5px;
             width: 100%;
-            max-width: 360px;
+            max-width: 430px;
             aspect-ratio: 1;
             background: #333;
-            padding: 8px;
+            padding: 6px;
             border-radius: 8px;
             box-sizing: border-box;
             touch-action: none;
@@ -151,13 +151,13 @@
         #stage {
             position: relative;
             width: 100%;
-            max-width: 360px;
+            max-width: 430px;
             display: flex;
             flex-direction: column;
             align-items: center;
         }
         #stage #panel, #stage #board { max-width: 100%; }
-        /* なぞり中の効果プレビュー */
+        /* なぞり中の効果プレビュー／最新イベントの1行表示 */
         #preview {
             width: 100%;
             min-height: 1.5em;
@@ -167,6 +167,11 @@
             color: #f1c40f;
             margin-bottom: 6px;
             box-sizing: border-box;
+        }
+        #preview.ticker {
+            color: #bbb;
+            font-weight: normal;
+            font-size: 0.8rem;
         }
         /* 数値フロート演出 */
         .float-text {
@@ -204,19 +209,7 @@
             30% { background: rgba(255,70,70,0.45); box-shadow: inset 0 0 0 2px rgba(255,70,70,0.95); }
             100% { background: rgba(255,70,70,0); box-shadow: inset 0 0 0 2px rgba(255,70,70,0); }
         }
-        #log {
-            margin-top: 8px;
-            width: 100%;
-            max-width: 360px;
-            height: 60px;
-            background: #111;
-            border: 1px solid #444;
-            border-radius: 6px;
-            padding: 6px;
-            font-size: 0.75rem;
-            overflow-y: auto;
-            box-sizing: border-box;
-        }
+
         /* 魔法一覧ポップアップモーダル */
         #magic-modal {
             display: none;
@@ -321,11 +314,9 @@
     <div id="board"></div>
     </div><!-- /#stage -->
 
-    <div id="log">ゲーム開始！戦略を練ってダンジョンを攻略しよう！</div>
-
     <!-- 読み込み順序 -->
-    <script src="MatchPuzzle.js?v=2"></script>
-    <script src="MagicSystem.js?v=2"></script>
-    <script src="game.js?v=2"></script>
+    <script src="MatchPuzzle.js?v=3"></script>
+    <script src="MagicSystem.js?v=3"></script>
+    <script src="game.js?v=3"></script>
 </body>
 </html>
